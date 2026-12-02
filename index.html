@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Can Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#eef5f6;--ink:#0f2a33;--mute:#5b7480;--line:#cfe0e4;--ac:#0b6e83;--red:#c62828}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
+button{cursor:pointer;border:1px solid var(--ac);background:#fff;color:var(--ac);padding:9px 14px;border-radius:10px}
+button.p{background:var(--ac);color:#fff}
+button.s{padding:5px 10px;font-size:.85rem}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px 40px}
+#login{max-width:400px;margin:8vh auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px}
+#login h1{font-size:1.5rem;margin:0}
+#login p{color:var(--mute);margin:4px 0 8px}
+#login button.p{width:100%;margin-top:16px;padding:12px}
+.err{color:var(--red);min-height:1.3em;font-size:.9rem;margin:8px 0 0}
+.link{background:none;border:0;color:var(--ac);padding:8px 0;margin-top:6px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bar b{font-size:1.1rem}
+.alerts{display:flex;gap:8px}
+.alert{flex:1;border-radius:12px;padding:8px 10px;text-align:center}
+.alert small{display:block;font-size:.78rem}
+.alert b{font-size:1.25rem}
+.alert.ok{background:#d9f2e3;color:#14532d}
+.alert.blink{background:var(--red);color:#fff;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{background:#ffd54a;color:#3a2a00}}
+@media (prefers-reduced-motion:reduce){.alert.blink{animation:none}}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+nav button{white-space:nowrap}
+nav button[aria-selected=true]{background:var(--ac);color:#fff}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:6px}
+h2{font-size:1.1rem;margin:0 0 6px}
+h3{font-size:1rem;margin:16px 0 4px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum{background:#dff1f4;border-radius:12px;padding:12px;margin-top:12px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row small{color:var(--mute)}
+.r{text-align:right}
+.rd{color:var(--red);font-weight:700}
+.pill{display:flex;gap:16px;padding:6px 0}
+.pill label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:1rem}
+.pill input{width:auto}
+.m{margin-top:6px}
+.gbtn{width:100%;padding:12px;margin-top:14px}
+.note{color:var(--mute);font-size:.85rem;margin:6px 0 0}
+.hint{margin-top:8px;padding:8px;border-radius:10px;font-weight:600}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.stat div{background:#dff1f4;border-radius:12px;padding:10px}
+.stat b{display:block;font-size:1.3rem}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;overflow:auto;padding:14px}
+.bill{background:#fff;max-width:420px;margin:0 auto;border-radius:14px;padding:18px}
+.bill h2{text-align:center;margin:0}
+.bill .c{text-align:center;color:var(--mute);margin:0 0 10px}
+.bl{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.bl.t{font-weight:700;border-top:1px dashed var(--ink);margin-top:6px;padding-top:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;max-width:420px;margin:10px auto 0}
+.acts button{flex:1}
+@media print{#login,#app{display:none!important}#modal{position:static;background:none;padding:0}.acts{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login">
+<h1>Sign in</h1>
+<p>to use Water Can Manager</p>
+<button class="gbtn" id="gbtn" hidden>Sign in with Google</button>
+<p class="note" id="or" hidden style="text-align:center">or use email and password</p>
+<label for="em">Email</label>
+<input id="em" type="email" autocomplete="username" placeholder="yourname@gmail.com">
+<label for="pw">Password</label>
+<input id="pw" type="password" autocomplete="current-password">
+<p class="err" id="lerr" role="alert"></p>
+<button class="p" id="lgo">Sign in</button>
+<button class="link" id="ltog">Create account</button>
+<button class="link" id="forgot" hidden>Forgot password?</button>
+</div>
+
+<div id="app" hidden>
+<div class="wrap">
+<div class="top">
+<div class="bar"><div><b id="shopT"></b><br><small id="sync" style="color:var(--mute)"></small></div><button class="s" id="out">Sign out</button></div>
+<div class="alerts">
+<div class="alert" id="aCash"><small>Cash balance</small><b>0</b></div>
+<div class="alert" id="aCans"><small>Empty can balance</small><b>0</b></div>
+</div>
+</div>
+
+<nav id="tabs">
+<button data-v="sale" aria-selected="true">New sale</button>
+<button data-v="cust" aria-selected="false">Customers</button>
+<button data-v="hist" aria-selected="false">History</button>
+<button data-v="surv" aria-selected="false">Survey</button>
+<button data-v="set" aria-selected="false">Settings</button>
+</nav>
+
+<section id="v-sale">
+<h2>New sale</h2>
+<label for="sName">Customer name</label>
+<input id="sName" list="names" autocomplete="off">
+<datalist id="names"></datalist>
+<label for="sPh">Phone number</label>
+<input id="sPh" type="tel" inputmode="numeric" maxlength="13">
+<div class="hint alert blink" id="prev" hidden></div>
+<div class="g2">
+<div><label for="sCansS">Cans bought</label><select id="sCansS"></select><input class="m" id="sCans" type="number" min="0" inputmode="numeric" placeholder="Type number" hidden></div>
+<div><label for="sRetS">Empty cans returned</label><select id="sRetS"></select><input class="m" id="sRet" type="number" min="0" inputmode="numeric" placeholder="Type number" hidden></div>
+<div><label for="sDelS">Delivery charge</label><select id="sDelS"><option value="0">None</option><option value="5">₹5</option><option value="10">₹10</option></select></div>
+<div><label for="sDate">Date</label><input id="sDate" type="date"></div>
+</div>
+<p class="note" id="rateNote"></p>
+<label>Payment mode</label>
+<div class="pill">
+<label><input type="radio" name="mode" value="Cash" checked> Cash</label>
+<label><input type="radio" name="mode" value="GPay"> GPay</label>
+</div>
+<label for="sPaid">Amount paid now (₹)</label>
+<div class="g2"><input id="sPaid" type="number" min="0" inputmode="decimal"><button id="full" type="button">Paid in full</button></div>
+<div class="sum">
+<div class="bl"><span>Delivery charge</span><b id="sDv">₹0</b></div>
+<div class="bl"><span>Bill amount</span><b id="sTot">₹0</b></div>
+<div class="bl"><span>Cash balance after</span><b id="sCb">₹0</b></div>
+<div class="bl"><span>Empty can balance after</span><b id="sKb">0</b></div>
+</div>
+<p class="err" id="serr" role="alert"></p>
+<button class="p" id="sSave" style="width:100%;padding:12px">Save and show bill</button>
+</section>
+
+<section id="v-cust" hidden>
+<h2>Customers</h2>
+<input id="cq" placeholder="Search name or phone">
+<div id="cList"></div>
+</section>
+
+<section id="v-hist" hidden>
+<h2>History</h2>
+<div id="hList"></div>
+</section>
+
+<section id="v-surv" hidden>
+<h2>Monthly survey</h2>
+<label for="sm">Month</label>
+<input id="sm" type="month">
+<div class="stat" id="stats"></div>
+<h3>Empty cans pending</h3>
+<div id="lK"></div>
+<h3>Cash pending</h3>
+<div id="lC"></div>
+</section>
+
+<section id="v-set" hidden>
+<h2>Settings</h2>
+<label for="stShop">Shop name</label>
+<input id="stShop">
+<label for="stRate">Can rate (₹ per can, same for all customers)</label>
+<input id="stRate" type="number" min="0" inputmode="decimal">
+<label for="stDm">Delivery charge is counted</label>
+<select id="stDm"><option value="can">Per can</option><option value="trip">Once per delivery</option></select>
+<div class="pill"><label><input type="checkbox" id="stSms"> Open SMS after saving a sale</label></div>
+<p class="err" id="terr" role="alert"></p>
+<button class="p" id="stSave">Save settings</button>
+<h3>Backup</h3>
+<p style="color:var(--mute);margin:0 0 8px">Data is stored in this browser. Download a backup regularly.</p>
+<div class="g2"><button id="bk">Download backup</button><button id="rs">Restore backup</button></div>
+<input type="file" id="rsf" accept=".json,application/json" hidden>
+</section>
+</div>
+</div>
+
+<div id="modal" hidden>
+<div class="bill" id="billBody"></div>
+<div class="acts">
+<button class="p" id="bSms">Send SMS</button>
+<button id="bPdf">Download PDF</button>
+<button id="bWa">Send on WhatsApp</button>
+<button id="bPr">Print</button>
+<button id="bCl">Close</button>
+</div>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var fmt=function(n){return (Math.round(n*100)/100).toLocaleString("en-IN")};
+var inr=function(n){return "₹"+fmt(n)};
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){alert("Could not save. Check that browser storage is allowed.");return false}}
+function num(id,int){var v=parseFloat($(id).value);if(isNaN(v)||v<0)return 0;return int?Math.floor(v):v}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dmy(s){var p=s.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function digits(s){return s.replace(/\D/g,"")}
+
+/* ---------- login ---------- */
+/* Paste your Firebase web app config here to turn on Google login and sync across phones.
+   Example: var FIREBASE_CONFIG={apiKey:"...",authDomain:"...",projectId:"...",appId:"..."};
+   Leave as null to keep everything on this device only. */
+var FIREBASE_CONFIG=null;
+var cloud=false,auth=null,fdb=null,unsub=null,pushT=null;
+var user=null,D=null,up=false,cur=null,lastM="";
+async function hash(p,salt){
+  var s=salt+p;
+  try{
+    var b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("");
+  }catch(e){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return "d"+h}
+}
+function lerr(m){$("lerr").textContent=m}
+$("ltog").onclick=function(){
+  up=!up;
+  document.querySelector("#login h1").textContent=up?"Create account":"Sign in";
+  $("lgo").textContent=up?"Create account":"Sign in";
+  $("ltog").textContent=up?"I already have an account":"Create account";
+  $("pw").autocomplete=up?"new-password":"current-password";
+  lerr("");
+};
+$("lgo").onclick=async function(){
+  if(cloud)return cloudLogin();
+  var em=$("em").value.trim().toLowerCase(),pw=$("pw").value;
+  if(!/^\S+@\S+\.\S+$/.test(em)){lerr("Enter a valid email address.");return}
+  if(pw.length<6){lerr("Password must be at least 6 characters.");return}
+  var users=load("wcc_users",{});
+  if(up){
+    if(users[em]){lerr("This email already has an account. Sign in instead.");return}
+    var salt=Math.random().toString(36).slice(2);
+    users[em]={salt:salt,h:await hash(pw,salt)};
+    if(!store("wcc_users",users))return;
+  }else{
+    var u=users[em];
+    if(!u||u.h!==await hash(pw,u.salt)){lerr("Wrong email or password.");return}
+  }
+  store("wcc_session",em);
+  start(em);
+};
+$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("lgo").click()});
+$("out").onclick=function(){if(cloud){if(unsub){unsub();unsub=null}auth.signOut()}try{localStorage.removeItem("wcc_session")}catch(e){}
+  $("app").hidden=true;$("login").hidden=false;$("pw").value="";lerr("")};
+
+function start(em){
+  user=em;
+  D=load("wcc_d_"+em,null)||{set:{},ent:[],cust:{},seq:0};
+  D.set=Object.assign({shop:"My Water Shop",rate:35,dmode:"can",sms:true},D.set);
+  $("login").hidden=true;$("app").hidden=false;
+  $("sDate").value=today();$("sm").value=today().slice(0,7);
+  buildQty();fillSet();refresh();tab("sale");
+  if(!cloud)setSync("Saved on this device");
+}
+function persist(){
+  D._ts=Date.now();store("wcc_d_"+user,D);
+  if(cloud){setSync("Syncing...");clearTimeout(pushT);pushT=setTimeout(pushNow,600)}
+}
+function setSync(t){var s=$("sync");if(s)s.textContent=t}
+function defaults(){D.set=Object.assign({shop:"My Water Shop",rate:35,dmode:"can",sms:true},D.set)}
+function docRef(){return fdb.collection("shops").doc(user)}
+function pushNow(){
+  if(!cloud||!user||!D)return;
+  var j=JSON.stringify(D);
+  if(j.length>1000000){setSync("Cloud limit reached - download backup");return}
+  docRef().set({json:j,ts:D._ts||0}).then(function(){setSync("Synced")}).catch(function(){setSync("Not synced - saved on this device")});
+}
+function listen(){
+  if(unsub){unsub();unsub=null}
+  setSync("Connecting...");
+  unsub=docRef().onSnapshot(function(snap){
+    if(snap.metadata.hasPendingWrites)return;
+    if(!snap.exists){if(!snap.metadata.fromCache)pushNow();else setSync("Offline - saved on this device");return}
+    var r;
+    try{r=JSON.parse(snap.data().json)}catch(e){setSync("Cloud data unreadable");return}
+    var rt=r._ts||0,lt=D._ts||0;
+    if(rt>lt){D=r;defaults();store("wcc_d_"+user,D);fillSet();refresh();setSync("Synced")}
+    else if(rt<lt)pushNow();
+    else setSync(snap.metadata.fromCache?"Offline - saved on this device":"Synced");
+  },function(){setSync("Offline - saved on this device")});
+}
+function onUser(u){
+  if(!u){
+    user=null;D=null;if(unsub){unsub();unsub=null}
+    $("app").hidden=true;$("login").hidden=false;return;
+  }
+  try{
+    if(localStorage.getItem("wcc_d_"+u.uid)===null&&u.email){
+      var old=localStorage.getItem("wcc_d_"+u.email.toLowerCase());
+      if(old!==null)localStorage.setItem("wcc_d_"+u.uid,old);
+    }
+  }catch(e){}
+  $("pw").value="";lerr("");
+  start(u.uid);listen();
+}
+function fbErr(e){
+  var c=(e&&e.code)||"";
+  if(c==="auth/email-already-in-use")return "This email already has an account. Sign in instead.";
+  if(c==="auth/weak-password")return "Password must be at least 6 characters.";
+  if(c==="auth/invalid-email")return "Enter a valid email address.";
+  if(c==="auth/network-request-failed")return "No internet. Try again.";
+  if(c==="auth/too-many-requests")return "Too many attempts. Try again later.";
+  if(c==="auth/popup-closed-by-user"||c==="auth/cancelled-popup-request")return "";
+  if(c==="auth/unauthorized-domain")return "This website address is not allowed. Add it in Firebase > Authentication > Settings > Authorized domains.";
+  if(c==="auth/operation-not-allowed")return "This sign-in method is not turned on in Firebase.";
+  if(c.indexOf("api-key")>-1||c==="auth/configuration-not-found")return "Firebase setup is wrong. Check the config.";
+  if(c.indexOf("auth/")===0)return "Wrong email or password.";
+  return "Something went wrong. Try again.";
+}
+async function cloudLogin(){
+  var em=$("em").value.trim(),pw=$("pw").value;
+  if(!/^\S+@\S+\.\S+$/.test(em)){lerr("Enter a valid email address.");return}
+  if(pw.length<6){lerr("Password must be at least 6 characters.");return}
+  lerr("");
+  try{
+    if(up)await auth.createUserWithEmailAndPassword(em,pw);
+    else await auth.signInWithEmailAndPassword(em,pw);
+  }catch(e){lerr(fbErr(e))}
+}
+$("gbtn").onclick=async function(){
+  lerr("");
+  var p=new firebase.auth.GoogleAuthProvider();
+  try{await auth.signInWithPopup(p)}
+  catch(e){
+    if(e&&e.code==="auth/popup-blocked"){try{await auth.signInWithRedirect(p)}catch(x){lerr(fbErr(x))}}
+    else lerr(fbErr(e));
+  }
+};
+$("forgot").onclick=async function(){
+  var em=$("em").value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(em)){lerr("Type your email above first.");return}
+  try{await auth.sendPasswordResetEmail(em);lerr("Password reset email sent. Check your inbox.")}
+  catch(e){lerr(fbErr(e))}
+};
+
+/* ---------- balances ---------- */
+function bal(ph){var c=0,k=0;D.ent.forEach(function(e){if(e.ph===ph){c+=e.total-e.paid;k+=e.cans-e.ret}});return{c:c,k:k}}
+function setAlert(id,v,txt){var el=$(id);el.querySelector("b").textContent=txt;el.className="alert"+(v>0?" blink":" ok")}
+function topBar(){
+  var c=0,k=0;Object.keys(D.cust).forEach(function(p){var b=bal(p);c+=b.c;k+=b.k});
+  setAlert("aCash",c,inr(c));setAlert("aCans",k,k+" cans");
+  $("shopT").textContent=D.set.shop;
+}
+function refresh(){topBar();names();custList();histList();survey();calc()}
+
+/* ---------- tabs ---------- */
+function tab(v){
+  ["sale","cust","hist","surv","set"].forEach(function(x){$("v-"+x).hidden=x!==v});
+  Array.prototype.forEach.call($("tabs").children,function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
+  $("rateNote").textContent="Rate: "+inr(D.set.rate)+" per can (same for all customers). Change it in Settings.";
+}
+$("tabs").onclick=function(e){var b=e.target.closest("button");if(b)tab(b.dataset.v)};
+
+/* ---------- sale form ---------- */
+function names(){
+  $("names").innerHTML=Object.keys(D.cust).map(function(p){return '<option value="'+esc(D.cust[p])+'"></option>'}).join("");
+}
+function findByName(n){var k=Object.keys(D.cust).filter(function(p){return D.cust[p].toLowerCase()===n.toLowerCase()});return k.length===1?k[0]:null}
+function mode(){return document.querySelector('input[name=mode]:checked').value}
+function buildQty(){
+  ["sCansS","sRetS"].forEach(function(id){
+    var s=$(id);if(s.options.length)return;
+    var h="";for(var i=0;i<=100;i++)h+='<option value="'+i+'">'+i+'</option>';
+    s.innerHTML=h+'<option value="m">Type manually</option>';
+  });
+}
+function resetQty(){
+  ["sCans","sRet"].forEach(function(i){$(i+"S").value="0";$(i).value="";$(i).hidden=true});
+  $("sDelS").value="0";lastM="";
+}
+function qty(id){
+  var s=$(id+"S").value;
+  if(s==="m"){var v=parseInt($(id).value,10);return isNaN(v)||v<0?0:v}
+  return parseInt(s,10)||0;
+}
+function delv(cans){
+  var r=parseFloat($("sDelS").value)||0;
+  return{r:r,amt:cans>0?(D.set.dmode==="trip"?r:r*cans):0};
+}
+function lastDel(ph){
+  for(var i=D.ent.length-1;i>=0;i--){if(D.ent[i].ph===ph&&D.ent[i].cans>0)return D.ent[i].dr||0}
+  return null;
+}
+function match(p){
+  if(p===lastM)return;lastM=p;
+  var r=lastDel(p);
+  if(r!==null){var s=$("sDelS");s.value=String(r);if(s.value!==String(r))s.value="0"}
+}
+function calc(){
+  var ph=digits($("sPh").value),known=D.cust[ph]!==undefined;
+  var b=known?bal(ph):{c:0,k:0};
+  var cans=qty("sCans"),ret=qty("sRet"),rate=D.set.rate,paid=num("sPaid");
+  var dv=delv(cans).amt;
+  var total=cans*rate+dv;
+  $("sDv").textContent=inr(dv);
+  $("sTot").textContent=inr(total);
+  $("sCb").textContent=inr(b.c+total-paid);
+  $("sKb").textContent=(b.k+cans-ret)+" cans";
+  var h=$("prev");
+  if(known&&(b.c>0||b.k>0)){h.hidden=false;h.textContent="Pending now: "+inr(b.c)+" cash, "+b.k+" empty cans"}
+  else h.hidden=true;
+}
+$("sName").addEventListener("input",function(){var p=findByName($("sName").value.trim());if(p){$("sPh").value=p;match(p)}calc()});
+$("sPh").addEventListener("input",function(){var p=digits($("sPh").value);if(D.cust[p]!==undefined){$("sName").value=D.cust[p];match(p)}calc()});
+["sCans","sRet","sPaid","sCansS","sRetS","sDelS"].forEach(function(i){$(i).addEventListener("input",calc);$(i).addEventListener("change",calc)});
+["sCans","sRet"].forEach(function(i){$(i+"S").addEventListener("change",function(){var m=$(i+"S").value==="m";$(i).hidden=!m;if(m)$(i).focus()})});
+$("full").onclick=function(){
+  var cans=qty("sCans");
+  $("sPaid").value=cans*D.set.rate+delv(cans).amt;calc();
+};
+function serr(m){$("serr").textContent=m}
+$("sSave").onclick=function(){
+  var name=$("sName").value.trim(),ph=digits($("sPh").value);
+  var cans=qty("sCans"),ret=qty("sRet"),rate=D.set.rate,paid=num("sPaid");
+  if(!name){serr("Enter the customer name.");return}
+  if(ph.length<10||ph.length>13){serr("Enter a valid phone number (10 digits).");return}
+  if(!cans&&!ret&&!paid){serr("Enter cans bought, empty cans returned, or an amount paid.");return}
+  if(cans&&!rate){serr("Set the can rate in Settings first.");return}
+  serr("");
+  var dl=delv(cans),dv=dl.amt,total=cans*rate+dv,b=bal(ph);
+  D.seq++;
+  var e={id:D.seq,date:$("sDate").value||today(),ph:ph,name:name,cans:cans,ret:ret,rate:rate,deliv:dv,dr:dl.r,total:total,paid:paid,mode:mode(),pc:b.c,pk:b.k};
+  D.ent.push(e);D.cust[ph]=name;persist();
+  ["sName","sPh","sCans","sRet","sPaid"].forEach(function(i){$(i).value=""});
+  resetQty();
+  refresh();showBill(e.id);
+  if(D.set.sms)sendSms(e);
+};
+
+/* ---------- lists ---------- */
+function custRow(ph){
+  var b=bal(ph);
+  return '<div class="row"><div><b>'+esc(D.cust[ph])+'</b><br><small>'+esc(ph)+'</small></div>'+
+  '<div class="r"><span class="'+(b.c>0?"rd":"")+'">'+inr(b.c)+'</span><br><small class="'+(b.k>0?"rd":"")+'">'+b.k+' empty cans</small></div>'+
+  '<div><button class="s" data-act="collect" data-ph="'+esc(ph)+'">Collect</button> '+
+  '<button class="s" data-act="remind" data-ph="'+esc(ph)+'">Remind</button></div></div>';
+}
+function custList(){
+  var q=$("cq").value.trim().toLowerCase();
+  var k=Object.keys(D.cust).filter(function(p){return !q||D.cust[p].toLowerCase().indexOf(q)>-1||p.indexOf(q)>-1});
+  k.sort(function(a,b){return D.cust[a].localeCompare(D.cust[b])});
+  $("cList").innerHTML=k.length?k.map(custRow).join(""):'<p style="color:var(--mute)">No customers yet. Add a sale to create one.</p>';
+}
+$("cq").addEventListener("input",custList);
+function histList(){
+  var l=D.ent.slice().reverse();
+  $("hList").innerHTML=l.length?l.map(function(e){
+    return '<div class="row"><div><b>'+esc(e.name)+'</b><br><small>#'+e.id+' · '+dmy(e.date)+' · '+e.cans+' cans</small></div>'+
+    '<div class="r">'+inr(e.total)+'<br><small>paid '+inr(e.paid)+' ('+e.mode+')</small></div>'+
+    '<div><button class="s" data-act="bill" data-id="'+e.id+'">Bill</button> <button class="s" data-act="del" data-id="'+e.id+'">Delete</button></div></div>';
+  }).join(""):'<p style="color:var(--mute)">No sales yet.</p>';
+}
+function survey(){
+  var m=$("sm").value||today().slice(0,7);
+  var cans=0,amt=0,cash=0,gp=0,n=0;
+  D.ent.forEach(function(e){if(e.date.slice(0,7)===m){cans+=e.cans;amt+=e.total;n++;if(e.mode==="GPay")gp+=e.paid;else cash+=e.paid}});
+  var tc=0;Object.keys(D.cust).forEach(function(p){tc+=bal(p).c});
+  $("stats").innerHTML=
+   '<div><small>Cans sold</small><b>'+cans+'</b></div><div><small>Sales amount</small><b>'+inr(amt)+'</b></div>'+
+   '<div><small>Received in Cash</small><b>'+inr(cash)+'</b></div><div><small>Received in GPay</small><b>'+inr(gp)+'</b></div>'+
+   '<div><small>Bills</small><b>'+n+'</b></div><div><small>Total cash pending</small><b>'+inr(tc)+'</b></div>';
+  var ks=Object.keys(D.cust).filter(function(p){return bal(p).k>0}).sort(function(a,b){return bal(b).k-bal(a).k});
+  var cs=Object.keys(D.cust).filter(function(p){return bal(p).c>0}).sort(function(a,b){return bal(b).c-bal(a).c});
+  var none='<p style="color:var(--mute)">Nobody. All clear.</p>';
+  $("lK").innerHTML=ks.length?ks.map(custRow).join(""):none;
+  $("lC").innerHTML=cs.length?cs.map(custRow).join(""):none;
+}
+$("sm").addEventListener("input",survey);
+
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest("[data-act]");if(!b)return;
+  var a=b.dataset.act;
+  if(a==="collect"){
+    var ph=b.dataset.ph;tab("sale");$("sName").value=D.cust[ph];$("sPh").value=ph;
+    resetQty();$("sPaid").value="";calc();$("sPaid").focus();
+  }else if(a==="remind"){
+    var p=b.dataset.ph,x=bal(p);
+    sms(p,"Hello "+D.cust[p]+", reminder from "+D.set.shop+". Pending cash: Rs."+fmt(x.c)+", empty cans: "+x.k+". Please clear it soon. Thank you.");
+  }else if(a==="bill"){showBill(+b.dataset.id)}
+  else if(a==="del"){
+    if(confirm("Delete this sale? Customer balances will change.")){
+      D.ent=D.ent.filter(function(e){return e.id!==+b.dataset.id});persist();refresh();
+    }
+  }
+});
+function wa(ph,text){
+  var n=ph.length===10?"91"+ph:ph;
+  window.open("https://wa.me/"+n+"?text="+encodeURIComponent(text),"_blank","noopener");
+}
+
+function smsText(e){
+  var cc=e.pc+e.total-e.paid,ck=e.pk+e.cans-e.ret,rs=function(n){return "Rs."+fmt(n)};
+  return D.set.shop+"\nHello "+e.name+", bill #"+e.id+" ("+dmy(e.date)+")\nCans bought: "+e.cans+
+    "\nBill: "+rs(e.total)+"\nPaid: "+rs(e.paid)+" ("+e.mode+")\nCash balance: "+rs(cc)+
+    "\nEmpty can balance: "+ck+"\nThank you";
+}
+function sms(ph,text){
+  var n=ph.length===10?"+91"+ph:"+"+ph;
+  var ios=/iPad|iPhone|iPod/.test(navigator.userAgent);
+  window.location.href="sms:"+n+(ios?"&":"?")+"body="+encodeURIComponent(text);
+}
+function sendSms(e){sms(e.ph,smsText(e))}
+
+/* ---------- bill ---------- */
+function bl(l,v,c){return '<div class="bl '+(c||"")+'"><span>'+l+'</span><span>'+v+'</span></div>'}
+function isKey(l){return l==="Bill total"||l==="Cash balance now"||l==="Empty can balance now"}
+function parts(e){
+  var cc=e.pc+e.total-e.paid,ck=e.pk+e.cans-e.ret;
+  var r=[["Bill no","#"+e.id],["Date",dmy(e.date)],["Customer",e.name],["Phone",e.ph],
+    ["Cans ("+e.cans+" x "+fmt(e.rate)+")",fmt(e.cans*e.rate)]];
+  if(e.deliv)r.push(["Delivery",fmt(e.deliv)]);
+  r.push(["Bill total",fmt(e.total)],["Paid ("+e.mode+")",fmt(e.paid)],
+    ["Previous cash balance",fmt(e.pc)],["Cash balance now",fmt(cc)],
+    ["Cans taken / empties returned",e.cans+" / "+e.ret],
+    ["Previous empty balance",String(e.pk)],["Empty can balance now",String(ck)]);
+  return r;
+}
+function showBill(id){
+  var e=D.ent.find(function(x){return x.id===id});if(!e)return;
+  cur=e;
+  $("billBody").innerHTML='<h2>'+esc(D.set.shop)+'</h2><p class="c">Water can bill</p>'+
+   parts(e).map(function(r){return bl(esc(r[0]),esc(r[1]),isKey(r[0])?"t":"")}).join("")+
+   '<p class="c" style="margin-top:12px">Thank you!</p>';
+  $("modal").hidden=false;
+}
+$("bSms").onclick=function(){if(cur)sendSms(cur)};
+$("bCl").onclick=function(){$("modal").hidden=true};
+$("bPr").onclick=function(){window.print()};
+$("bWa").onclick=function(){
+  if(!cur)return;
+  wa(cur.ph,D.set.shop+" - Bill\n"+parts(cur).map(function(r){return r[0]+": "+r[1]}).join("\n")+"\nThank you!");
+};
+$("bPdf").onclick=function(){
+  if(!cur)return;
+  if(!window.jspdf){alert("PDF tool could not load (check internet). Use Print, then choose Save as PDF.");window.print();return}
+  var d=new window.jspdf.jsPDF({unit:"mm",format:"a5"}),y=18;
+  d.setFont("helvetica","bold");d.setFontSize(16);d.text(D.set.shop,74,y,{align:"center"});
+  y+=7;d.setFont("helvetica","normal");d.setFontSize(10);d.text("Water can bill",74,y,{align:"center"});y+=10;
+  parts(cur).forEach(function(r){
+    d.setFont("helvetica",isKey(r[0])?"bold":"normal");
+    d.text(String(r[0]),12,y);d.text(String(r[1]),136,y,{align:"right"});y+=7;
+  });
+  y+=4;d.setFont("helvetica","normal");d.text("Thank you!",74,y,{align:"center"});
+  d.save("bill-"+cur.id+"-"+cur.name.replace(/[^a-z0-9]+/gi,"-")+".pdf");
+};
+
+/* ---------- settings ---------- */
+function fillSet(){$("stShop").value=D.set.shop;$("stRate").value=D.set.rate;$("stDm").value=D.set.dmode;$("stSms").checked=!!D.set.sms}
+$("stSave").onclick=function(){
+  var s=$("stShop").value.trim();
+  if(!s){$("terr").textContent="Enter the shop name.";return}
+  if(!num("stRate")){$("terr").textContent="Enter the can rate.";return}
+  D.set={shop:s,rate:num("stRate"),dmode:$("stDm").value,sms:$("stSms").checked};
+  $("terr").textContent="";persist();refresh();tab("sale");
+};
+$("bk").onclick=function(){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));
+  a.download="water-can-backup-"+today()+".json";document.body.appendChild(a);a.click();a.remove();
+};
+$("rs").onclick=function(){$("rsf").click()};
+$("rsf").onchange=function(){
+  var f=this.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var x=JSON.parse(r.result);
+      if(!x||!Array.isArray(x.ent)||!x.cust||!x.set)throw 0;
+      if(!confirm("Replace current data with this backup?"))return;
+      D=x;defaults();persist();fillSet();refresh();alert("Backup restored.");
+    }catch(e){alert("This file is not a valid backup.")}
+  };
+  r.readAsText(f);this.value="";
+};
+
+/* ---------- init ---------- */
+(function(){
+  var ok=false;
+  try{ok=!!(FIREBASE_CONFIG&&FIREBASE_CONFIG.apiKey)}catch(e){}
+  if(ok){
+    if(!window.firebase){lerr("Could not load Firebase. Check your internet and reload.");$("lgo").disabled=true;return}
+    try{firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();fdb=firebase.firestore();cloud=true}
+    catch(e){lerr("Firebase setup error. Check the config.");$("lgo").disabled=true;return}
+    $("gbtn").hidden=false;$("or").hidden=false;$("forgot").hidden=false;
+    $("login").hidden=true;
+    auth.onAuthStateChanged(function(u){
+      if(u&&user===u.uid&&!$("app").hidden)return;
+      onUser(u);
+    });
+    return;
+  }
+  var s=load("wcc_session",null),u=load("wcc_users",{});
+  if(s&&u[s])start(s);
+})();
+</script>
+</body>
+</html>

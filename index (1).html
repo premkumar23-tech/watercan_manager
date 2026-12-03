@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b74c9">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Water Can Manager</title>
@@ -598,5 +600,9 @@ $("rsf").onchange=function(){
   if(s&&u[s])start(s);
 })();
 </script>
-</body>
+<<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+}
+</script>>
 </html>
